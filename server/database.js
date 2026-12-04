@@ -11,10 +11,16 @@ const { Settings } = require("./settings");
 const { UptimeCalculator } = require("./uptime-calculator");
 const dayjs = require("dayjs");
 const { SimpleMigrationServer } = require("./utils/simple-migration-server");
-const BetterSqlite3Database = require("better-sqlite3");
+// Loaded lazily in connect() to avoid a circular import with better-auth,
+// which Bun resolves as a second module instance.
+const isBunRuntime = typeof process.versions.bun === "string";
+// Under the Bun runtime (Prisma Compute) the better-sqlite3 native addon
+// cannot be loaded, so a bun:sqlite-backed drop-in is used instead.
+const BetterSqlite3Database = isBunRuntime
+    ? require("./utils/bun-sqlite-shim")
+    : require("better-sqlite3");
 const KumaColumnCompiler = require("./utils/knex/lib/dialects/mysql2/schema/mysql2-columncompiler");
 const SqlString = require("sqlstring");
-const { auth } = require("./better-auth");
 
 /**
  * Database & App Data Folder
@@ -258,6 +264,13 @@ class Database {
             return new KumaColumnCompiler(this, ...arguments);
         };
 
+        // Under the Bun runtime (Prisma Compute) the better-sqlite3 native addon
+        // cannot be loaded; point the knex dialect at the bun:sqlite shim instead.
+        if (isBunRuntime) {
+            const betterSqlite3Dialect = getDialectByNameOrAlias("better-sqlite3");
+            betterSqlite3Dialect.prototype._driver = () => BetterSqlite3Database;
+        }
+
         const acquireConnectionTimeout = 120 * 1000;
         let dbConfig;
         try {
@@ -454,8 +467,9 @@ class Database {
             await this.initMariaDB();
         }
 
-        // Also connect better-auth
-        auth(true);
+        // Also connect better-auth (required here, not at the top, to avoid a
+        // circular import that Bun resolves as a second module instance)
+        require("./better-auth").auth(true);
     }
 
     /**
