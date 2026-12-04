@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 // @ts-ignore
-import * as Database from "./database.js";
+import Database from "./database.js";
 import { genSecret, isDevEnv, log } from "../src/util";
 import { R } from "redbean-node";
 import { username } from "better-auth/plugins";

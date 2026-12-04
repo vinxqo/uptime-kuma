@@ -118,7 +118,7 @@ const gracefulShutdown = require("http-graceful-shutdown");
 
 const { UptimeKumaServer } = require("./uptime-kuma-server");
 const server = UptimeKumaServer.getInstance();
-const io = (module.exports.io = server.io);
+const io = server.io;
 const app = server.app;
 
 log.debug("server", "Importing Monitor");
